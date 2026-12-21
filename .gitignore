@@ -1,0 +1,9 @@
+.vercel
+.env*
+.idea/
+.venv/
+.workbuddy-ai/
+__pycache__/
+*.pyc
+.DS_Store
+.python-version
