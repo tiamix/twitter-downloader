@@ -12,9 +12,10 @@
 - 输入框一键清空
 - **登录 Cookie**（可选）：填入 `auth_token` + `ct0` 后可解析敏感内容等需要登录态的推文；Cookie 仅存于本设备浏览器 localStorage，每次请求随头部发送，服务端不落盘
 - **Bookmarklet**：在 x.com 推文页一键解析（使用浏览器自身登录态），自动选最高码率并触发下载，见 https://x.tiamix.cn/bookmarklet.html
-- **安卓原生 App**（`android/`）：轻页面型——单 Activity + WebView 加载本站，核心能力在原生层：
+- **安卓原生 App**（`android/`）：**原生界面**（Material 3 暗色主题，非 WebView），启动即渲染；解析直接 HTTP 调用 `/api/parse` 接口，与网页端共用服务端逻辑：
   - 系统分享接收：任何 App 分享推文链接进来自动填入（不依赖 Google 服务框架，无 GMS 设备也可用）
-  - 原生下载：网页检测到 App 环境后走 JS Bridge，由系统 DownloadManager 执行——通知栏进度、自动存入「电影」目录、支持断点续传；设置面板的「服务器中转」开关在 App 内同样生效（走 DownloadListener 通道）
+  - 原生下载：系统 DownloadManager 执行——通知栏进度、自动存入「电影」目录、支持断点续传；设置面板的「服务器中转」开关在 App 内同样生效
+  - Cookie 设置（auth_token / ct0）存本机 SharedPreferences，含填反自动纠正与格式校验
 - 下载代理仅允许 `video.twimg.com` 域名（防 SSRF）；多媒体推文（图+视频混排）自动定位视频项
 
 ## 架构
@@ -25,10 +26,10 @@ src/twitter_downloader/
 ├── web.py          # 本地版路由（Flask，端口 5100）
 └── static/         # 前端单页 + PWA 资源（manifest/sw.js/图标/bookmarklet 页）
 api/index.py        # Vercel 部署版路由（薄适配层，复用 src/ 的代码）
-android/            # 安卓原生 App（WebView 壳 + 分享接收 + JS Bridge 原生下载）
+android/            # 安卓原生 App（原生界面 + 分享接收 + DownloadManager 下载）
 ```
 
-解析逻辑与前端只有一份（`src/`），本地版和部署版共享；`api/index.py` 仅做路径适配和下载代理。App 是同一前端的 WebView 壳，不复制页面代码。
+解析逻辑与前端只有一份（`src/`），本地版和部署版共享；`api/index.py` 仅做路径适配和下载代理。App 界面为原生实现，解析/下载代理等逻辑层仍复用服务端接口。
 
 ## 本地开发
 

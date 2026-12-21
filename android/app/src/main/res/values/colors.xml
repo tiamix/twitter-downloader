@@ -4,4 +4,13 @@
     <color name="white">#FFFFFFFF</color>
     <!-- 自适应图标背景：与网页/PWA 图标底色一致 -->
     <color name="ic_launcher_background">#FF0F1419</color>
+
+    <!-- 与网页端 CSS 变量一致（bg / card / border / text / muted / accent） -->
+    <color name="bg">#FF0F1117</color>
+    <color name="card">#FF1A1D27</color>
+    <color name="border">#FF2A2E3D</color>
+    <color name="text_primary">#FFE7E9EE</color>
+    <color name="text_muted">#FF8B90A0</color>
+    <color name="accent">#FF4C8DFF</color>
+    <color name="error">#FFFF7A7A</color>
 </resources>
