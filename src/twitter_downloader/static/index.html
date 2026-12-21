@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f1117">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon-192.png">
   <title>Twitter 视频下载器</title>
   <style>
     :root {
@@ -247,6 +250,22 @@
       }
     }
     setInterval(pollClipboard, 1000);
+
+    // PWA share_target 入口：分享进来的链接通过 URL 参数传递，只填入不自动解析
+    (function handleShareTarget() {
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get('url') || params.get('text') || params.get('title') || '';
+      const m = raw.match(TWEET_URL_RE);
+      if (!m) return;
+      input.value = m[1];
+      setStatus('已从分享填入链接，点击「解析」开始');
+      // 清掉参数，避免刷新时重复提示
+      window.history.replaceState({}, '', '/');
+    })();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>

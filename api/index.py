@@ -30,6 +30,23 @@ def index():
         return Response(f.read(), content_type="text/html; charset=utf-8")
 
 
+_PWA_FILES = {
+    "manifest.json": "application/manifest+json",
+    "sw.js": "application/javascript",
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+}
+
+
+@app.get("/<path:filename>")
+def pwa_static(filename: str):
+    ctype = _PWA_FILES.get(filename)
+    if not ctype:
+        return jsonify({"error": "not found"}), 404
+    with open(os.path.join(REPO_ROOT, "src/twitter_downloader/static", filename), "rb") as f:
+        return Response(f.read(), content_type=ctype)
+
+
 @app.post("/api/parse")
 def api_parse():
     try:
