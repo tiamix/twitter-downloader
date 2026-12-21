@@ -274,6 +274,17 @@
         btn.onclick = () => {
           const base = (data.screen_name || data.tweet_id) + '_' + data.tweet_id + '_' + v.label.split(' ')[0];
           const params = new URLSearchParams({ url: v.url, filename: base });
+          if (inApp()) {
+            // App 环境：直连走 JS Bridge（系统 DownloadManager，通知栏进度）；
+            // 中转模式走 DownloadListener（location 跳转触发附件下载）
+            if (relayEnabled()) {
+              window.location.href = '/api/download?' + params.toString();
+            } else {
+              window.AndroidBridge.download(v.url, base + '.mp4');
+              setStatus('已交给系统下载：' + base + '.mp4');
+            }
+            return;
+          }
           if (relayEnabled()) {
             window.location.href = '/api/download?' + params.toString();
           } else {
@@ -349,7 +360,25 @@
         setStatus('已从剪贴板填入链接，点击「解析」开始');
       }
     }
-    setInterval(pollClipboard, 1000);
+    // ===== App 环境（Android WebView）适配 =====
+    // 原生注入了 window.AndroidBridge（见 android/ MainActivity.kt）
+    function inApp() {
+      return !!(window.AndroidBridge && typeof window.AndroidBridge.download === 'function');
+    }
+
+    // Android App 分享入口：原生收到 ACTION_SEND 后调用，只填入不自动解析
+    window.__handleSharedUrl = function (text) {
+      const m = (text || '').match(TWEET_URL_RE);
+      if (!m) return;
+      if (input.value.trim() === m[1]) return;
+      input.value = m[1];
+      setStatus('已从分享填入链接，点击「解析」开始');
+    };
+
+    // App 内 WebView 无剪贴板读取权限，轮询会一直报错；分享走原生 intent 通道
+    if (!inApp()) {
+      setInterval(pollClipboard, 1000);
+    }
 
     // ===== Cookie 设置面板 =====
     const settingsBtn = document.getElementById('settings-btn');
@@ -489,6 +518,10 @@
       let fn = params.get('filename') || 'video.mp4';
       if (!fn.toLowerCase().endsWith('.mp4')) fn += '.mp4';
       window.history.replaceState({}, '', '/');
+      if (inApp()) {
+        window.AndroidBridge.download(vurl, fn);
+        return;
+      }
       if (relayEnabled()) {
         const dl = new URLSearchParams({ url: vurl, filename: fn });
         window.location.href = '/api/download?' + dl.toString();

@@ -1,6 +1,6 @@
 # Twitter/X 视频下载器
 
-解析推文（Tweet）中的视频，选择清晰度下载。支持网页、安卓 PWA 分享面板、Bookmarklet 一键解析三种使用方式。
+解析推文（Tweet）中的视频，选择清晰度下载。支持网页、安卓原生 App、Bookmarklet 一键解析三种使用方式。
 
 **在线地址**：https://x.tiamix.cn
 
@@ -12,7 +12,9 @@
 - 剪贴板监控：复制推文链接后自动填入（不自动解析，手动确认）
 - **登录 Cookie**（可选）：填入 `auth_token` + `ct0` 后可解析敏感内容等需要登录态的推文；Cookie 仅存于本设备浏览器 localStorage，每次请求随头部发送，服务端不落盘
 - **Bookmarklet**：在 x.com 推文页一键解析（使用浏览器自身登录态），自动选最高码率并触发下载，见 https://x.tiamix.cn/bookmarklet.html
-- **安卓 PWA**：添加到主屏幕后出现在系统分享面板，分享推文链接直达下载页
+- **安卓原生 App**（`android/`）：轻页面型——单 Activity + WebView 加载本站，核心能力在原生层：
+  - 系统分享接收：任何 App 分享推文链接进来自动填入（不依赖 Google 服务框架，无 GMS 设备也可用）
+  - 原生下载：网页检测到 App 环境后走 JS Bridge，由系统 DownloadManager 执行——通知栏进度、自动存入「电影」目录、支持断点续传；设置面板的「服务器中转」开关在 App 内同样生效（走 DownloadListener 通道）
 - 下载代理仅允许 `video.twimg.com` 域名（防 SSRF）；多媒体推文（图+视频混排）自动定位视频项
 
 ## 架构
@@ -23,9 +25,10 @@ src/twitter_downloader/
 ├── web.py          # 本地版路由（Flask，端口 5100）
 └── static/         # 前端单页 + PWA 资源（manifest/sw.js/图标/bookmarklet 页）
 api/index.py        # Vercel 部署版路由（薄适配层，复用 src/ 的代码）
+android/            # 安卓原生 App（WebView 壳 + 分享接收 + JS Bridge 原生下载）
 ```
 
-解析逻辑与前端只有一份（`src/`），本地版和部署版共享；`api/index.py` 仅做路径适配和下载代理。
+解析逻辑与前端只有一份（`src/`），本地版和部署版共享；`api/index.py` 仅做路径适配和下载代理。App 是同一前端的 WebView 壳，不复制页面代码。
 
 ## 本地开发
 
@@ -45,6 +48,14 @@ vercel deploy --prod --yes
 
 自定义域名 `x.tiamix.cn` 通过 CNAME 指向 Vercel 边缘节点。
 
+## 安卓 App 构建
+
+```bash
+cd android && ./gradlew assembleDebug    # 产物：app/build/outputs/apk/debug/app-debug.apk
+```
+
+要求 Android Studio（含 SDK Platform 36）或本机 Android SDK；`local.properties` 为本机路径配置，不入库。
+
 ## 凭据说明
 
 - **游客模式**：游客 Token 在运行时通过 `guest/activate.json` 动态领取（进程内缓存），无需手动维护；公开的 Bearer Token 与 queryId 为 X 前端公开值，若 X 更新前端可能需要重新抓取
@@ -55,4 +66,4 @@ vercel deploy --prod --yes
 
 - TweetDetail 接口的 queryId / Bearer Token 为 X 前端公开值，若 X 更新前端可能失效，需从 x.com 请求中重新抓取
 - Bookmarklet 内嵌的接口地址同理，失效时更新 `static/bookmarklet.html` 中的脚本
-- PWA 分享面板依赖 Chrome 系浏览器的 WebAPK 铸造（需要 Google 服务框架），部分国行设备不支持时请使用网页或 Bookmarklet 方式
+- PWA 分享面板依赖 Chrome 系浏览器的 WebAPK 铸造（需要 Google 服务框架），部分国行设备不支持；安卓设备建议直接使用原生 App（`android/`，不依赖 GMS）
