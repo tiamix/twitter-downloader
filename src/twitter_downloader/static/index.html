@@ -191,7 +191,7 @@
         btn.className = 'dl-btn';
         btn.textContent = '下载';
         btn.onclick = () => {
-          const base = (data.screen_name || data.tweet_id) + '_' + v.label.split(' ')[0];
+          const base = (data.screen_name || data.tweet_id) + '_' + data.tweet_id + '_' + v.label.split(' ')[0];
           const params = new URLSearchParams({ url: v.url, filename: base });
           window.location.href = '/api/download?' + params.toString();
         };
