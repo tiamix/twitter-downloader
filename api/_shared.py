@@ -133,21 +133,26 @@ def get_tweet_detail(tweet_id: str) -> dict:
         raise RuntimeError(f"API 返回 {response.status_code}，Cookie/Token 可能已过期：{response.text[:200]}")
 
     root = response.json()
+    # 按推文 ID 精确匹配：只取链接指向的那条推文（焦点推文）
     tweet_result = None
     video_info = None
     for result in _iter_tweet_results(root):
+        if result.get("rest_id") != tweet_id:
+            continue
+        tweet_result = result
         vid = (
             result.get("media_entities2", [{}])[0].get("video_info")
             if result.get("media_entities2")
             else None
         )
         if vid and vid.get("variants"):
-            tweet_result = result
             video_info = vid
-            break
+        break
 
+    if tweet_result is None:
+        raise RuntimeError("响应中未找到链接指向的推文，接口返回结构可能已变化。")
     if not video_info:
-        raise RuntimeError("推文中没有找到视频，或接口返回结构已变化。")
+        raise RuntimeError("该推文中没有找到视频。")
 
     core = (
         tweet_result.get("core", {})
