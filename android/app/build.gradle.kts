@@ -27,6 +27,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // 个人分发：复用 debug 签名（免自建 keystore，产物可直接安装）
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
