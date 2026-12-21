@@ -51,12 +51,29 @@
   </div>
 
   <script>
+    // 注意：代码里刻意不用反斜杠（避免 JS 模板字符串转义层级问题），数字类正则用 [0-9]
     const CODE = `
 (function(){
-  var m=location.href.match(/\\/status(?:es)?\\/(\\d+)/);
-  if(!m){alert('请在推文页面使用');return;}
-  var id=m[1];
-  var vars={cursor:null,focalTweetId:id,rankingMode:null,referrer:null,ruxContext:null,withFocalTweet:true,withRuxInjections:null};
+  var parts = location.href.split('/status');
+  var seg = parts[1] || '';
+  var dm = seg.match(/[0-9]+/);
+  if(!dm){alert('请在推文页面使用');return;}
+  var id = dm[0];
+  var vars={cursor:null,focalTweetId:id,rankingMode:null,referrer:null,ruxContext:null,withFocalTweet:true,withRuxInjections:null,
+    __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider:false,
+    __relay_internal__pv__xclientsfeaturestweetcomponentssupplementaryframeenabledrelayprovider:false,
+    __relay_internal__pv__replydownvoteenabledrelayprovider:false,
+    __relay_internal__pv__xclientsfeaturestweetcomponentspostctapostctafetchenabledrelayprovider:false,
+    __relay_internal__pv__xclientsfeaturestweetcomponentsgrokanalyzepostrelayprovider:true,
+    __relay_internal__pv__xclientsfeaturestranslationgroktranslatedpostenabledrelayprovider:true,
+    __relay_internal__pv__xclientsfeaturestranslationnoteautotranslationenabledrelayprovider:true,
+    __relay_internal__pv__brandpartnerlabelenabledrelayprovider:false,
+    __relay_internal__pv__brandpartnerreviewenabledrelayprovider:false,
+    __relay_internal__pv__xclientsfeaturestweetcomponentsmediavideochaptersfetchenabledrelayprovider:false,
+    __relay_internal__pv__composerv2enabledrelayprovider:false,
+    __relay_internal__pv__xclientsfeaturestweetliveeventpostcontextliveeventpostcontextenabledrelayprovider:true,
+    __relay_internal__pv__xclientsfeaturestweetsportspostcontextenabledrelayprovider:true,
+    __relay_internal__pv__timelineuserbioautotranslationrelayprovider:true};
   fetch('https://x.com/i/api/graphql/EPqEz6z4WlUBptr1zuatYA/TweetDetail?variables='+encodeURIComponent(JSON.stringify(vars)),{
     credentials:'include',
     headers:{
@@ -64,6 +81,7 @@
       'x-csrf-token':(document.cookie.match(/ct0=([^;]+)/)||[])[1]||''
     }
   }).then(function(r){return r.json()}).then(function(root){
+    if(root.errors&&root.errors.length){alert('接口报错：'+root.errors[0].message);return;}
     var res=null;
     var ins=(root&&root.data&&root.data.threaded_conversation_with_injections_v2&&root.data.threaded_conversation_with_injections_v2.instructions)||[];
     ins.forEach(function(i){(i.entries||[]).forEach(function(e){
