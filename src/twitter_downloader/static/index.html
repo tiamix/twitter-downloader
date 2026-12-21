@@ -242,7 +242,9 @@
       const url = m[1];
       if (url === input.value.trim()) return;
       input.value = url;
-      parse();
+      if (!statusEl.textContent) {
+        setStatus('已从剪贴板填入链接，点击「解析」开始');
+      }
     }
     setInterval(pollClipboard, 1000);
   </script>
