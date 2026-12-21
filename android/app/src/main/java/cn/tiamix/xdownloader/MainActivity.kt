@@ -2,8 +2,7 @@ package cn.tiamix.xdownloader
 
 import android.Manifest
 import android.app.DownloadManager
-import android.content.ClipData
-import android.content.ClipboardManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -245,9 +244,12 @@ class MainActivity : AppCompatActivity() {
         urlView.text = vurl
 
         row.findViewById<Button>(R.id.copy_btn).setOnClickListener {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("url", vurl))
-            Toast.makeText(this, "已复制链接", Toast.LENGTH_SHORT).show()
+            // 无标签页概念，等价行为：拉起系统浏览器打开 twimg 直链
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vurl)))
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(this, "未找到可用的浏览器", Toast.LENGTH_SHORT).show()
+            }
         }
 
         row.findViewById<Button>(R.id.dl_btn).setOnClickListener {

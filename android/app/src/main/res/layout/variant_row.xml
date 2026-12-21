@@ -36,7 +36,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         style="?attr/materialButtonOutlinedStyle"
-        android:text="复制链接"
+        android:text="打开链接"
         android:textSize="12sp"
         android:insetTop="4dp"
         android:insetBottom="4dp"
