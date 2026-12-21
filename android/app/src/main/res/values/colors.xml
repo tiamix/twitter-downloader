@@ -2,4 +2,6 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- 自适应图标背景：与网页/PWA 图标底色一致 -->
+    <color name="ic_launcher_background">#FF0F1419</color>
 </resources>
