@@ -61,6 +61,14 @@
     button:hover { background: var(--accent-hover); }
     button:disabled { opacity: .55; cursor: not-allowed; }
 
+    #clear-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 13px 18px;
+    }
+    #clear-btn:hover { border-color: var(--accent); color: var(--text); }
+
     .status { margin-top: 14px; font-size: 14px; color: var(--muted); min-height: 20px; }
     .status.error { color: #ff7a7a; }
 
@@ -178,6 +186,7 @@
 
     <div class="input-row">
       <input type="text" id="url" placeholder="https://x.com/xxx/status/1234567890" autofocus>
+      <button id="clear-btn" onclick="clearInput()" title="清空输入框">清空</button>
       <button id="parse-btn" onclick="parse()">解析</button>
     </div>
     <div class="status" id="status"></div>
@@ -197,6 +206,12 @@
     const card = document.getElementById('result');
 
     input.addEventListener('keydown', e => { if (e.key === 'Enter') parse(); });
+
+    function clearInput() {
+      input.value = '';
+      setStatus('');
+      input.focus();
+    }
 
     function setStatus(msg, isError) {
       statusEl.textContent = msg || '';
@@ -317,49 +332,9 @@
       card.classList.add('show');
     }
 
-    // ===== 剪贴板监控：定时轮询（浏览器无剪贴板变更事件 API） =====
+    // 推文链接正则：分享/粘贴场景共用
     const TWEET_URL_RE = /((?:https?:\/\/)?(?:www\.)?(?:twitter\.com|x\.com)\/[^\s]*\/status(?:es)?\/\d+)/i;
-    let lastClip = '';
-    let clipboardHintShown = false;
-    let parsing = false;
 
-    const origParse = parse;
-    parse = function () {
-      parsing = true;
-      const done = () => { parsing = false; };
-      const p = origParse.apply(this, arguments);
-      if (p && p.finally) p.finally(done); else done();
-      return p;
-    };
-
-    async function pollClipboard() {
-      if (parsing) return;
-      let text;
-      try {
-        text = await navigator.clipboard.readText();
-      } catch (e) {
-        // 权限被拒或不支持（Firefox/Safari）：只提示一次，不影响手动粘贴
-        if (!clipboardHintShown) {
-          clipboardHintShown = true;
-          if (!statusEl.textContent) {
-            setStatus('提示：剪贴板自动读取不可用（浏览器未授权或不支持），可手动粘贴链接');
-          }
-        }
-        return;
-      }
-      text = (text || '').trim();
-      if (!text || text === lastClip) return;
-      lastClip = text;
-
-      const m = text.match(TWEET_URL_RE);
-      if (!m) return;
-      const url = m[1];
-      if (url === input.value.trim()) return;
-      input.value = url;
-      if (!statusEl.textContent) {
-        setStatus('已从剪贴板填入链接，点击「解析」开始');
-      }
-    }
     // ===== App 环境（Android WebView）适配 =====
     // 原生注入了 window.AndroidBridge（见 android/ MainActivity.kt）
     function inApp() {
@@ -374,11 +349,6 @@
       input.value = m[1];
       setStatus('已从分享填入链接，点击「解析」开始');
     };
-
-    // App 内 WebView 无剪贴板读取权限，轮询会一直报错；分享走原生 intent 通道
-    if (!inApp()) {
-      setInterval(pollClipboard, 1000);
-    }
 
     // ===== Cookie 设置面板 =====
     const settingsBtn = document.getElementById('settings-btn');

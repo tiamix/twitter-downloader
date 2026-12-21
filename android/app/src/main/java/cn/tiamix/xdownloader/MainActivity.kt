@@ -108,9 +108,16 @@ class MainActivity : AppCompatActivity() {
 
         // 兜底：中转模式（/api/download）返回 mp4 附件时由 DownloadListener 接管
         webView.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
-            if (url.startsWith("data:")) return@setDownloadListener
-            val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
-            startDownload(url, name)
+            when {
+                url.startsWith("blob:") -> Toast.makeText(
+                    this, "页面脚本下载通道不可用，请更新网页或改用中转模式", Toast.LENGTH_LONG
+                ).show()
+                url.startsWith("data:") -> return@setDownloadListener
+                else -> {
+                    val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
+                    startDownload(url, name)
+                }
+            }
         }
     }
 
@@ -134,11 +141,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dispatchSharedToPage(text: String) {
-        // 网页侧只填入不自动解析，与浏览器端行为一致
+        // 网页侧只填入不自动解析，与浏览器端行为一致。
+        // 若页面是旧缓存（无 __handleSharedUrl），降级为带参数重载，走网页端分享参数逻辑
         webView.evaluateJavascript(
-            "window.__handleSharedUrl && window.__handleSharedUrl(${JSONObject.quote(text)})",
-            null
-        )
+            "if (window.__handleSharedUrl) window.__handleSharedUrl(${JSONObject.quote(text)}); " +
+                "!!window.__handleSharedUrl",
+        ) { hasHandler ->
+            if (hasHandler != "true") {
+                val encoded = Uri.encode(text)
+                webView.loadUrl("$START_URL?url=$encoded")
+            }
+        }
     }
 
     // ===== 原生下载（系统 DownloadManager，自带通知栏进度） =====
