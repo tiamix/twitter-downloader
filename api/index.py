@@ -1,4 +1,8 @@
-"""Vercel Flask 应用入口：Twitter 视频下载器（单应用承载全部路由）。"""
+"""Vercel Flask 应用入口：Twitter 视频下载器（单应用承载全部路由）。
+
+与本地版共用同一份解析逻辑（src/twitter_downloader/api.py）和前端
+（src/twitter_downloader/static/index.html），本文件只做薄适配层。
+"""
 
 import os
 import re
@@ -6,11 +10,14 @@ import sys
 from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(__file__))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO_ROOT)
+sys.path.insert(0, os.path.join(REPO_ROOT, 'src'))
 
 import requests
 from flask import Flask, Response, jsonify, request
 
-from _shared import extract_tweet_id, get_tweet_detail
+from twitter_downloader.api import extract_tweet_id, get_tweet_detail
 
 app = Flask(__name__)
 
@@ -19,7 +26,8 @@ _ALLOWED_HOST_RE = re.compile(r"^https://video\.twimg\.com/", re.IGNORECASE)
 
 @app.get("/")
 def index():
-    return Response(HTML, content_type="text/html; charset=utf-8")
+    with open(os.path.join(REPO_ROOT, "src/twitter_downloader/static/index.html"), "rb") as f:
+        return Response(f.read(), content_type="text/html; charset=utf-8")
 
 
 @app.post("/api/parse")
