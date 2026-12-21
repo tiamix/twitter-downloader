@@ -288,6 +288,49 @@ HTML = r"""<!DOCTYPE html>
       });
       card.classList.add('show');
     }
+
+    // ===== 剪贴板监控：定时轮询（浏览器无剪贴板变更事件 API） =====
+    const TWEET_URL_RE = /((?:https?:\/\/)?(?:www\.)?(?:twitter\.com|x\.com)\/[^\s]*\/status(?:es)?\/\d+)/i;
+    let lastClip = '';
+    let clipboardHintShown = false;
+    let parsing = false;
+
+    const origParse = parse;
+    parse = function () {
+      parsing = true;
+      const done = () => { parsing = false; };
+      const p = origParse.apply(this, arguments);
+      if (p && p.finally) p.finally(done); else done();
+      return p;
+    };
+
+    async function pollClipboard() {
+      if (parsing) return;
+      let text;
+      try {
+        text = await navigator.clipboard.readText();
+      } catch (e) {
+        // 权限被拒或不支持（Firefox/Safari）：只提示一次，不影响手动粘贴
+        if (!clipboardHintShown) {
+          clipboardHintShown = true;
+          if (!statusEl.textContent) {
+            setStatus('提示：剪贴板自动读取不可用（浏览器未授权或不支持），可手动粘贴链接');
+          }
+        }
+        return;
+      }
+      text = (text || '').trim();
+      if (!text || text === lastClip) return;
+      lastClip = text;
+
+      const m = text.match(TWEET_URL_RE);
+      if (!m) return;
+      const url = m[1];
+      if (url === input.value.trim()) return;
+      input.value = url;
+      parse();
+    }
+    setInterval(pollClipboard, 1000);
   </script>
 </body>
 </html>
