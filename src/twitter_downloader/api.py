@@ -134,19 +134,18 @@ def get_tweet_detail(tweet_id: str) -> dict:
 
     root = response.json()
     # 按推文 ID 精确匹配：只取链接指向的那条推文（焦点推文）
+    # media_entities2 是媒体列表（可能含图片+视频），遍历找到带视频的项
     tweet_result = None
     video_info = None
     for result in _iter_tweet_results(root):
         if result.get("rest_id") != tweet_id:
             continue
         tweet_result = result
-        vid = (
-            result.get("media_entities2", [{}])[0].get("video_info")
-            if result.get("media_entities2")
-            else None
-        )
-        if vid and vid.get("variants"):
-            video_info = vid
+        for entity in result.get("media_entities2") or []:
+            vid = entity.get("video_info")
+            if vid and vid.get("variants"):
+                video_info = vid
+                break
         break
 
     if tweet_result is None:
@@ -160,7 +159,10 @@ def get_tweet_detail(tweet_id: str) -> dict:
         .get("result", {})
         .get("core", {})
     )
-    media_entity = (tweet_result.get("media_entities2") or [{}])[0]
+    # 封面图优先取视频所在媒体项的缩略图（amplify_video_thumb），否则退回第一个媒体项
+    entities = tweet_result.get("media_entities2") or []
+    video_entity = next((e for e in entities if e.get("video_info")), None)
+    media_entity = video_entity or (entities[0] if entities else {})
     thumbnail = media_entity.get("media_url_https") or None
     variants = []
     for v in video_info.get("variants", []):
