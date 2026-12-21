@@ -131,6 +131,41 @@ def _build_headers(auth_token: str | None = None, ct0: str | None = None) -> dic
     return h
 
 
+# 动态获取游客 Token（guest token 有有效期，不能写死；进程内缓存复用）
+_guest_token_cache = {"token": None}
+
+
+def _activate_guest_token() -> str:
+    """用公开 Bearer Token 调 guest/activate.json 领取新的游客 Token。"""
+    if _guest_token_cache["token"]:
+        return _guest_token_cache["token"]
+    r = requests.post(
+        "https://api.x.com/1.1/guest/activate.json",
+        headers={
+            "authorization": _HEADERS["authorization"],
+            "user-agent": _HEADERS["user-agent"],
+        },
+        timeout=30,
+    )
+    token = (r.json() or {}).get("guest_token")
+    if not token:
+        raise RuntimeError(f"获取游客 Token 失败：{r.status_code} {r.text[:200]}")
+    _guest_token_cache["token"] = token
+    return token
+
+
+def _get_guest_headers() -> dict:
+    """游客模式请求头：动态领取 guest token（失败时退回写死的备用值）。"""
+    try:
+        token = _activate_guest_token()
+    except Exception:
+        token = GUEST_TOKEN  # noqa: F841
+    h = dict(_HEADERS)
+    h["x-guest-token"] = token
+    h["cookie"] = h["cookie"].replace(GUEST_TOKEN, token) if GUEST_TOKEN in h["cookie"] else h["cookie"]
+    return h
+
+
 def get_tweet_detail(tweet_id: str, auth_token: str | None = None, ct0: str | None = None) -> dict:
     """调用 API 并整理出推文元信息与视频 variant 列表。
 
@@ -138,10 +173,11 @@ def get_tweet_detail(tweet_id: str, auth_token: str | None = None, ct0: str | No
     需要登录态的推文；后端仅在本次请求中使用，不存储。
     """
     params = {"variables": _build_variables(tweet_id)}
+    headers = _build_headers(auth_token, ct0) if (auth_token and ct0) else _get_guest_headers()
     response = requests.get(
         "https://api.x.com/graphql/EPqEz6z4WlUBptr1zuatYA/TweetDetail",
         params=params,
-        headers=_build_headers(auth_token, ct0),
+        headers=headers,
         timeout=30,
     )
     if response.status_code != 200:
