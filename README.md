@@ -47,7 +47,7 @@ vercel deploy --prod --yes
 
 ## 凭据说明
 
-- **游客模式**：`src/twitter_downloader/api.py` 顶部写死了固定的 guest Cookie 与 `GUEST_TOKEN`（临时凭据，通常几周内失效；失效后解析报 401/422，手动更新这两个常量即可恢复）
+- **游客模式**：游客 Token 在运行时通过 `guest/activate.json` 动态领取（进程内缓存），无需手动维护；公开的 Bearer Token 与 queryId 为 X 前端公开值，若 X 更新前端可能需要重新抓取
 - **登录 Cookie**：在网页「Cookie 设置」面板中填入 x.com 的 `auth_token` 和 `ct0`。注意 `auth_token` 等同账号登录凭据——本项目的传输方式是"仅存本设备、随请求携带、服务端不落盘"，请勿将其填入任何来路不明的第三方解析网站
 - **敏感内容**：需要登录 Cookie，且账号需在 X 设置中开启「显示可能包含敏感内容的媒体」
 
