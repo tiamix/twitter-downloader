@@ -452,6 +452,7 @@
     }
 
     async function directDownload(url, filename) {
+      if (relayEnabled()) return relayDownload(url, filename);
       setStatus('直连下载中…');
       try {
         const res = await fetch(url);
@@ -474,8 +475,15 @@
         }
         setStatus('下载完成 ✓ ' + filename);
       } catch (e) {
-        setStatus('直连下载失败：' + e.message + '。可在 Cookie 设置中开启「服务器中转」后重试', true);
+        // 直连被 CDN 拦（如 Cloudflare 对无 Cookie 跨域请求返回 403）时自动降级到服务器中转
+        setStatus('直连失败（' + e.message + '），自动改用服务器中转…');
+        relayDownload(url, filename);
       }
+    }
+
+    function relayDownload(url, filename) {
+      const params = new URLSearchParams({ url, filename });
+      window.location.href = '/api/download?' + params.toString();
     }
 
     refreshRelayUI();
