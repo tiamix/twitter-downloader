@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bookmarklet 安装 - Twitter 视频下载器</title>
+  <style>
+    :root { color-scheme: dark; --bg: #0f1117; --card: #1a1d27; --border: #2a2e3d; --text: #e7e9ee; --muted: #8b90a0; --accent: #4c8dff; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, "PingFang SC", "Segoe UI", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; justify-content: center; padding: 48px 20px; }
+    .container { width: 100%; max-width: 640px; line-height: 1.7; }
+    h1 { font-size: 24px; margin-bottom: 16px; }
+    .steps { margin: 16px 0; padding-left: 20px; }
+    .steps li { margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+    .bookmark-link {
+      display: inline-block;
+      background: var(--card);
+      border: 1px dashed var(--accent);
+      color: var(--accent);
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: grab;
+      margin: 8px 0 20px;
+    }
+    .note { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; font-size: 13px; color: var(--muted); margin-top: 16px; }
+    code { background: var(--card); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>一键解析 Bookmarklet</h1>
+    <p style="color:var(--muted);font-size:14px">在电脑浏览器上，用<b>你自己的登录态</b>直接解析当前推文页的视频（含敏感内容，前提是账号已开启「显示敏感内容」），解析出最高清晰度后跳转到下载器开始下载。</p>
+
+    <ol class="steps">
+      <li>先打开 https://x.com 登录你的账号</li>
+      <li>把下面的按钮<b>拖拽到浏览器书签栏</b>（如果书签栏没显示，按 Ctrl/Cmd+Shift+B）</li>
+      <li>打开任意一条带视频的推文页面，点击书签栏里的这个按钮</li>
+    </ol>
+
+    <a class="bookmark-link" id="bm" href="#">X 视频下载 ⬇</a>
+
+    <div class="note">
+      <p><b>说明：</b></p>
+      <p style="margin-top:6px">· 脚本运行在 x.com 页面内，自动使用你浏览器中的登录 Cookie，凭据不经过、不保存到任何第三方</p>
+      <p style="margin-top:6px">· 自动选择码率最高的清晰度；下载文件名为 <code>用户名_推文ID_码率.mp4</code></p>
+      <p style="margin-top:6px">· 如果 X 更新了 API 接口地址，此脚本可能失效，届时更新本页面的脚本即可</p>
+    </div>
+  </div>
+
+  <script>
+    const CODE = `
+(function(){
+  var m=location.href.match(/\\/status(?:es)?\\/(\\d+)/);
+  if(!m){alert('请在推文页面使用');return;}
+  var id=m[1];
+  var vars={cursor:null,focalTweetId:id,rankingMode:null,referrer:null,ruxContext:null,withFocalTweet:true,withRuxInjections:null};
+  fetch('https://x.com/i/api/graphql/EPqEz6z4WlUBptr1zuatYA/TweetDetail?variables='+encodeURIComponent(JSON.stringify(vars)),{
+    credentials:'include',
+    headers:{
+      'authorization':'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA',
+      'x-csrf-token':(document.cookie.match(/ct0=([^;]+)/)||[])[1]||''
+    }
+  }).then(function(r){return r.json()}).then(function(root){
+    var res=null;
+    var ins=(root&&root.data&&root.data.threaded_conversation_with_injections_v2&&root.data.threaded_conversation_with_injections_v2.instructions)||[];
+    ins.forEach(function(i){(i.entries||[]).forEach(function(e){
+      var r=((e.content||{}).itemContent||{}).tweet_results||{};
+      r=r.result||{};
+      if(r.tweet_results&&r.tweet_results.result)r=r.tweet_results.result;
+      if(r.rest_id===id)res=r;
+    });});
+    if(!res||!res.media_entities2){alert('未找到视频数据（推文可能无视频、已删除或受限）');return;}
+    var best=null,b=-1;
+    (res.media_entities2||[]).forEach(function(me){
+      var vi=me.video_info;
+      if(vi)(vi.variants||[]).forEach(function(v){if(v.bitrate&&v.bitrate>b){b=v.bitrate;best=v;}});
+    });
+    if(!best){alert('未找到可下载的视频');return;}
+    var core=res.core&&res.core.user_results&&res.core.user_results.result&&res.core.user_results.result.core||{};
+    var name=(core.screen_name||'user')+'_'+id+'_'+(b/1000)+'kbps.mp4';
+    location.href='https://x.tiamix.cn/?video_url='+encodeURIComponent(best.url)+'&filename='+encodeURIComponent(name);
+  }).catch(function(e){alert('解析失败：'+e)});
+})();`;
+    document.getElementById('bm').href = 'javascript:' + encodeURIComponent(CODE);
+  </script>
+</body>
+</html>

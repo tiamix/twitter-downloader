@@ -120,13 +120,28 @@ def _variant_label(variant: dict) -> str:
     return "未知清晰度"
 
 
-def get_tweet_detail(tweet_id: str) -> dict:
-    """调用 API 并整理出推文元信息与视频 variant 列表。"""
+def _build_headers(auth_token: str | None = None, ct0: str | None = None) -> dict:
+    """登录态优先：传入 auth_token/ct0 时构造登录请求头（不落盘，仅本次使用）。"""
+    if not (auth_token and ct0):
+        return _HEADERS
+    h = dict(_HEADERS)
+    h.pop("x-guest-token", None)
+    h["cookie"] = f"auth_token={auth_token}; ct0={ct0}"
+    h["x-csrf-token"] = ct0
+    return h
+
+
+def get_tweet_detail(tweet_id: str, auth_token: str | None = None, ct0: str | None = None) -> dict:
+    """调用 API 并整理出推文元信息与视频 variant 列表。
+
+    auth_token/ct0 为用户自己的登录 Cookie（可选）：传入后可解析敏感内容等
+    需要登录态的推文；后端仅在本次请求中使用，不存储。
+    """
     params = {"variables": _build_variables(tweet_id)}
     response = requests.get(
         "https://api.x.com/graphql/EPqEz6z4WlUBptr1zuatYA/TweetDetail",
         params=params,
-        headers=_HEADERS,
+        headers=_build_headers(auth_token, ct0),
         timeout=30,
     )
     if response.status_code != 200:

@@ -96,12 +96,59 @@
     .variant-label { font-weight: 600; font-size: 15px; }
     .variant-url { color: var(--muted); font-size: 12px; margin-top: 3px; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dl-btn { font-size: 14px; padding: 9px 18px; border-radius: 8px; }
+
+    .head-row { display: flex; align-items: baseline; justify-content: space-between; }
+    .settings-btn { background: none; border: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 400; padding: 6px 12px; border-radius: 8px; }
+    .settings-btn:hover { background: var(--card); color: var(--text); }
+    .settings-btn.has-cookie { border-color: var(--accent); color: var(--accent); }
+    .settings-panel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .settings-panel.show { display: block; }
+    .settings-panel label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+    .settings-panel input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      font-family: monospace;
+    }
+    .settings-panel input:focus { border-color: var(--accent); }
+    .settings-panel .hint { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
+    .settings-panel .actions { display: flex; gap: 10px; margin-top: 12px; }
+    .settings-panel .actions button { font-size: 13px; padding: 8px 16px; font-weight: 400; }
+    .btn-secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>Twitter 视频下载器</h1>
+    <div class="head-row">
+      <h1>Twitter 视频下载器</h1>
+      <button class="settings-btn" id="settings-btn" onclick="toggleSettings()">Cookie 设置</button>
+    </div>
     <p class="subtitle">粘贴推文链接（x.com / twitter.com），解析后选择清晰度下载</p>
+
+    <div class="settings-panel" id="settings-panel">
+      <label>X 登录 Cookie（可选，用于解析敏感内容等需登录的推文）</label>
+      <label style="margin-top:6px">auth_token</label>
+      <input type="password" id="auth-token" placeholder="从 x.com 的 Cookie 中复制 auth_token 值" autocomplete="off">
+      <label>ct0</label>
+      <input type="password" id="ct0" placeholder="从 x.com 的 Cookie 中复制 ct0 值" autocomplete="off">
+      <div class="hint">获取方式：登录 x.com → F12 打开开发者工具 → Application（应用）→ Cookies → https://x.com → 分别复制 auth_token 和 ct0 的值。仅保存在本设备的浏览器中，每次解析时随请求发送给本站后端使用，不会被存储到服务器。</div>
+      <div class="actions">
+        <button onclick="saveCookies()">保存</button>
+        <button class="btn-secondary" onclick="clearCookies()">清除</button>
+      </div>
+    </div>
 
     <div class="input-row">
       <input type="text" id="url" placeholder="https://x.com/xxx/status/1234567890" autofocus>
@@ -141,10 +188,14 @@
       btn.disabled = true;
       setStatus('解析中…');
       card.classList.remove('show');
+      const headers = { 'Content-Type': 'application/json' };
+      const at = localStorage.getItem('td_auth_token');
+      const c = localStorage.getItem('td_ct0');
+      if (at && c) { headers['x-auth-token'] = at; headers['x-ct0'] = c; }
       try {
         const res = await fetch('/api/parse', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ url })
         });
         const data = await res.json();
@@ -250,6 +301,54 @@
       }
     }
     setInterval(pollClipboard, 1000);
+
+    // ===== Cookie 设置面板 =====
+    const settingsBtn = document.getElementById('settings-btn');
+    const settingsPanel = document.getElementById('settings-panel');
+
+    function toggleSettings() {
+      settingsPanel.classList.toggle('show');
+    }
+
+    function refreshCookieBtn() {
+      settingsBtn.classList.toggle('has-cookie', !!localStorage.getItem('td_auth_token'));
+    }
+
+    function saveCookies() {
+      const at = document.getElementById('auth-token').value.trim();
+      const c0 = document.getElementById('ct0').value.trim();
+      if (!at || !c0) { setStatus('auth_token 和 ct0 都需要填写', true); return; }
+      localStorage.setItem('td_auth_token', at);
+      localStorage.setItem('td_ct0', c0);
+      refreshCookieBtn();
+      setStatus('已保存登录 Cookie（仅存在本设备浏览器中）');
+      settingsPanel.classList.remove('show');
+    }
+
+    function clearCookies() {
+      localStorage.removeItem('td_auth_token');
+      localStorage.removeItem('td_ct0');
+      document.getElementById('auth-token').value = '';
+      document.getElementById('ct0').value = '';
+      refreshCookieBtn();
+      setStatus('已清除登录 Cookie，回到游客模式');
+    }
+
+    refreshCookieBtn();
+
+    // Bookmarklet 入口：?video_url= 直接触发下载代理
+    (function handleVideoUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const vurl = params.get('video_url');
+      if (!vurl || !/^https:\/\/video\.twimg\.com\//.test(vurl)) return;
+      const dl = new URLSearchParams({
+        url: vurl,
+        filename: params.get('filename') || 'video.mp4'
+      });
+      window.history.replaceState({}, '', '/');
+      setStatus('开始下载…');
+      window.location.href = '/api/download?' + dl.toString();
+    })();
 
     // PWA share_target 入口：分享进来的链接通过 URL 参数传递，只填入不自动解析
     (function handleShareTarget() {

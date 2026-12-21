@@ -35,6 +35,7 @@ _PWA_FILES = {
     "sw.js": "application/javascript",
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
+    "bookmarklet.html": "text/html; charset=utf-8",
 }
 
 
@@ -62,8 +63,11 @@ def api_parse():
     if not tweet_id:
         return jsonify({"error": "无法从链接中识别出推文 ID，请检查链接格式"}), 400
 
+    auth_token = request.headers.get("x-auth-token") or None
+    ct0 = request.headers.get("x-ct0") or None
+
     try:
-        detail = get_tweet_detail(tweet_id)
+        detail = get_tweet_detail(tweet_id, auth_token=auth_token, ct0=ct0)
     except RuntimeError as e:
         return jsonify({"error": str(e)}), 502
     except Exception as e:  # noqa: BLE001
