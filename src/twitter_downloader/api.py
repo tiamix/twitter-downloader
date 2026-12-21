@@ -135,9 +135,15 @@ def get_tweet_detail(tweet_id: str) -> dict:
     root = response.json()
     # 按推文 ID 精确匹配：只取链接指向的那条推文（焦点推文）
     # media_entities2 是媒体列表（可能含图片+视频），遍历找到带视频的项
+    # 墓碑结构（TweetTombstone）：推文因敏感内容/删除/受限而不可见
     tweet_result = None
     video_info = None
+    tombstone = None
     for result in _iter_tweet_results(root):
+        if result.get("__typename") == "TweetTombstone":
+            if tombstone is None:
+                tombstone = result.get("tombstone") or {}
+            continue
         if result.get("rest_id") != tweet_id:
             continue
         tweet_result = result
@@ -149,6 +155,19 @@ def get_tweet_detail(tweet_id: str) -> dict:
         break
 
     if tweet_result is None:
+        if tombstone and tombstone.get("__typename") == "BlurredMediaTombstone":
+            raise RuntimeError(
+                "该推文包含敏感内容，X 未返回视频数据。"
+                "可在 X 网页版「设置 → 隐私和安全」开启「显示可能包含敏感内容的媒体」后重试。"
+            )
+        reason = ""
+        if tombstone:
+            t = tombstone.get("text") or {}
+            reason = t.get("text") if isinstance(t, dict) else str(t)
+        if reason:
+            raise RuntimeError(f"该推文不可访问（{reason}）。")
+        if tombstone:
+            raise RuntimeError("该推文不可访问（被 X 限制展示）。")
         raise RuntimeError("响应中未找到链接指向的推文，接口返回结构可能已变化。")
     if not video_info:
         raise RuntimeError("该推文中没有找到视频。")
