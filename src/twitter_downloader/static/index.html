@@ -99,6 +99,14 @@
     .variant-label { font-weight: 600; font-size: 15px; }
     .variant-url { color: var(--muted); font-size: 12px; margin-top: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dl-btn { font-size: 14px; padding: 9px 18px; border-radius: 8px; flex-shrink: 0; }
+    .variant-btns { display: flex; gap: 8px; flex-shrink: 0; }
+    .dl-btn-secondary {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .dl-btn-secondary:hover { background: var(--border); color: var(--text); }
 
     @media (max-width: 480px) {
       body { padding: 28px 14px; }
@@ -273,8 +281,26 @@
           }
         };
 
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'dl-btn dl-btn-secondary';
+        copyBtn.textContent = '复制链接';
+        copyBtn.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(v.url);
+            copyBtn.textContent = '已复制 ✓';
+          } catch (e) {
+            setStatus('复制失败：' + e.message, true);
+            return;
+          }
+          setTimeout(() => { copyBtn.textContent = '复制链接'; }, 1500);
+        };
+
+        const btns = document.createElement('div');
+        btns.className = 'variant-btns';
+        btns.appendChild(copyBtn);
+        btns.appendChild(btn);
         row.appendChild(left);
-        row.appendChild(btn);
+        row.appendChild(btns);
         box.appendChild(row);
       });
       card.classList.add('show');
