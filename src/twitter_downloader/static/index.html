@@ -454,7 +454,8 @@
     async function directDownload(url, filename) {
       setStatus('直连下载中…');
       try {
-        const res = await fetch(url);
+        // twimg CDN 会 403 带外部站点 Referer 的请求，必须不带 referer
+        const res = await fetch(url, { referrerPolicy: 'no-referrer' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         if (!res.body) {
           triggerSave(await res.blob(), filename);
