@@ -162,6 +162,10 @@
         <button onclick="saveCookies()">保存</button>
         <button class="btn-secondary" onclick="clearCookies()">清除</button>
       </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;color:var(--muted);cursor:pointer">
+        <input type="checkbox" id="use-relay" onchange="toggleRelay(this)" style="width:auto">
+        下载走服务器中转（默认关闭；直连 twimg 走本机代理更快，无代理设备可开启此项）
+      </label>
     </div>
 
     <div class="input-row">
@@ -262,7 +266,11 @@
         btn.onclick = () => {
           const base = (data.screen_name || data.tweet_id) + '_' + data.tweet_id + '_' + v.label.split(' ')[0];
           const params = new URLSearchParams({ url: v.url, filename: base });
-          window.location.href = '/api/download?' + params.toString();
+          if (relayEnabled()) {
+            window.location.href = '/api/download?' + params.toString();
+          } else {
+            directDownload(v.url, base + '.mp4');
+          }
         };
 
         row.appendChild(left);
@@ -392,18 +400,74 @@
 
     refreshCookieBtn();
 
-    // Bookmarklet 入口：?video_url= 直接触发下载代理
+    // ===== 下载通道：默认直连 twimg（走本机代理），可切换服务器中转 =====
+    function relayEnabled() {
+      return localStorage.getItem('td_use_relay') === '1';
+    }
+
+    function refreshRelayUI() {
+      document.getElementById('use-relay').checked = relayEnabled();
+    }
+
+    function toggleRelay(chk) {
+      localStorage.setItem('td_use_relay', chk.checked ? '1' : '0');
+      setStatus(chk.checked ? '下载已切换为服务器中转（适合无代理设备）' : '下载已切换为直连 twimg（走本机代理更快）');
+    }
+
+    function triggerSave(blob, filename) {
+      const a = document.createElement('a');
+      const objURL = URL.createObjectURL(blob);
+      a.href = objURL;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objURL), 30000);
+    }
+
+    async function directDownload(url, filename) {
+      setStatus('直连下载中…');
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.body) {
+          triggerSave(await res.blob(), filename);
+        } else {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let got = 0;
+          const total = parseInt(res.headers.get('Content-Length') || '0', 10);
+          while (true) {
+            const r = await reader.read();
+            if (r.done) break;
+            chunks.push(r.value);
+            got += r.value.length;
+            setStatus('直连下载中… ' + (got / 1048576).toFixed(1) + ' MB' + (total ? ' / ' + (total / 1048576).toFixed(1) + ' MB' : ''));
+          }
+          triggerSave(new Blob(chunks), filename);
+        }
+        setStatus('下载完成 ✓ ' + filename);
+      } catch (e) {
+        setStatus('直连下载失败：' + e.message + '。可在 Cookie 设置中开启「服务器中转」后重试', true);
+      }
+    }
+
+    refreshRelayUI();
+
+    // Bookmarklet 入口：?video_url= 触发下载（通道跟随开关）
     (function handleVideoUrl() {
       const params = new URLSearchParams(window.location.search);
       const vurl = params.get('video_url');
       if (!vurl || !/^https:\/\/video\.twimg\.com\//.test(vurl)) return;
-      const dl = new URLSearchParams({
-        url: vurl,
-        filename: params.get('filename') || 'video.mp4'
-      });
+      let fn = params.get('filename') || 'video.mp4';
+      if (!fn.toLowerCase().endsWith('.mp4')) fn += '.mp4';
       window.history.replaceState({}, '', '/');
-      setStatus('开始下载…');
-      window.location.href = '/api/download?' + dl.toString();
+      if (relayEnabled()) {
+        const dl = new URLSearchParams({ url: vurl, filename: fn });
+        window.location.href = '/api/download?' + dl.toString();
+      } else {
+        directDownload(vurl, fn);
+      }
     })();
 
     // PWA share_target 入口：分享进来的链接通过 URL 参数传递，只填入不自动解析
