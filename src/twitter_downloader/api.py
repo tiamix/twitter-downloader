@@ -145,7 +145,11 @@ def get_tweet_detail(tweet_id: str, auth_token: str | None = None, ct0: str | No
         timeout=30,
     )
     if response.status_code != 200:
-        raise RuntimeError(f"API 返回 {response.status_code}，Cookie/Token 可能已过期：{response.text[:200]}")
+        mode = "登录 Cookie" if (auth_token and ct0) else "游客 Token"
+        raise RuntimeError(
+            f"API 返回 {response.status_code}（{mode}模式）。"
+            f"{'auth_token 可能填错/填反/已过期，或与 ct0 不属于同一登录会话' if auth_token and ct0 else '游客 Token 可能已过期，请在 Cookie 设置中配置登录 Cookie'}：{response.text[:200]}"
+        )
 
     root = response.json()
     # 按推文 ID 精确匹配：只取链接指向的那条推文（焦点推文）

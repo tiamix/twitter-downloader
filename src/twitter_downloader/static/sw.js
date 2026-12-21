@@ -1,5 +1,5 @@
 /* 最小 service worker：满足 PWA 可安装要求，不做离线缓存 */
-const CACHE = 'td-pwa-v1';
+const CACHE = 'td-pwa-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());

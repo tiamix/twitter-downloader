@@ -140,9 +140,9 @@
     <div class="settings-panel" id="settings-panel">
       <label>X 登录 Cookie（可选，用于解析敏感内容等需登录的推文）</label>
       <label style="margin-top:6px">auth_token</label>
-      <input type="password" id="auth-token" placeholder="从 x.com 的 Cookie 中复制 auth_token 值" autocomplete="off">
+      <input type="password" id="auth-token" placeholder="从 x.com 的 Cookie 中复制 auth_token 值" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off">
       <label>ct0</label>
-      <input type="password" id="ct0" placeholder="从 x.com 的 Cookie 中复制 ct0 值" autocomplete="off">
+      <input type="password" id="ct0" placeholder="从 x.com 的 Cookie 中复制 ct0 值" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off">
       <div class="hint">获取方式：登录 x.com → F12 打开开发者工具 → Application（应用）→ Cookies → https://x.com → 分别复制 auth_token 和 ct0 的值。仅保存在本设备的浏览器中，每次解析时随请求发送给本站后端使用，不会被存储到服务器。</div>
       <div class="actions">
         <button onclick="saveCookies()">保存</button>
@@ -314,15 +314,56 @@
       settingsBtn.classList.toggle('has-cookie', !!localStorage.getItem('td_auth_token'));
     }
 
+    function cleanToken(v) {
+      return (v || '').replace(/[\s"'`]/g, '');
+    }
+
     function saveCookies() {
-      const at = document.getElementById('auth-token').value.trim();
-      const c0 = document.getElementById('ct0').value.trim();
+      let at = cleanToken(document.getElementById('auth-token').value);
+      let c0 = cleanToken(document.getElementById('ct0').value);
       if (!at || !c0) { setStatus('auth_token 和 ct0 都需要填写', true); return; }
+
+      // 纠错：两项填反（auth_token 为 40 位、ct0 更长），按长度自动纠正
+      let swapped = false;
+      if (at.length > c0.length) {
+        const t = at; at = c0; c0 = t;
+        swapped = true;
+      }
+      const hex = /^[0-9a-fA-F]+$/;
+      if (!hex.test(at) || at.length < 32) {
+        setStatus('auth_token 格式不对（应为 40 位左右的无符号十六进制串），请检查是否复制完整', true); return;
+      }
+      if (!hex.test(c0) || c0.length < 64) {
+        setStatus('ct0 格式不对（应为 100 位以上的十六进制串），请检查是否复制完整', true); return;
+      }
       localStorage.setItem('td_auth_token', at);
       localStorage.setItem('td_ct0', c0);
       refreshCookieBtn();
-      setStatus('已保存登录 Cookie（仅存在本设备浏览器中）');
-      settingsPanel.classList.remove('show');
+      setStatus('已保存' + (swapped ? '（检测到两项填反，已自动纠正）' : '') + '，正在验证…');
+      verifyCookie();
+    }
+
+    // 用一条公开视频推文验证 Cookie 是否有效
+    async function verifyCookie() {
+      try {
+        const res = await fetch('/api/parse', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-auth-token': localStorage.getItem('td_auth_token'),
+            'x-ct0': localStorage.getItem('td_ct0')
+          },
+          body: JSON.stringify({ url: 'https://x.com/msjiaozhu/status/2134502568089018453' })
+        });
+        const data = await res.json();
+        if (res.ok && data.screen_name) {
+          setStatus('登录 Cookie 验证通过 ✓（解析请求将使用登录态）');
+        } else {
+          setStatus('Cookie 验证失败：' + (data.error || '未知错误') + '。已保存但请求仍会失败，建议重新复制', true);
+        }
+      } catch (err) {
+        setStatus('验证请求失败：' + err.message, true);
+      }
     }
 
     function clearCookies() {
